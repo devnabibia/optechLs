@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Optech orders</title>
+<style>
+:root{--bg:#faf8f4;--fg:#1b1a18;--mut:#6f6a60;--card:#fff;--line:#e7e1d5;--ac:#1b1a18}
+@media(prefers-color-scheme:dark){:root{--bg:#100f0e;--fg:#f1ece2;--mut:#a59f93;--card:#181715;--line:#2b2925;--ac:#c9a96a}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 Inter,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:1000px;margin:auto;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;letter-spacing:.04em}a{color:var(--ac)}.muted{color:var(--mut);font-size:.9rem}
+button{font:inherit;padding:7px 14px;border:0;border-radius:2px;background:var(--ac);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.danger{background:#dc2626}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font-size:1.3rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);width:100%;max-width:320px;margin-bottom:12px}
+.order{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.order.new{border-left:5px solid #f59e0b}
+.head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-weight:700;align-items:center}
+.badge{font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;text-transform:capitalize;color:#fff}
+.s-new{background:#f59e0b}.s-confirmed{background:#2563eb}.s-delivered{background:#16a34a}.s-cancelled{background:#6b7280}
+ul{margin:8px 0;padding-left:20px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.banner{background:#f59e0b;color:#fff;font-weight:700;padding:10px 14px;border-radius:12px;margin-top:12px}
+</style></head><body><main>
+<div class="top"><h1>Optech orders</h1><div><a href="/">← Back to shop</a> &nbsp; <button class="ghost" id="snd" onclick="toggleSound()">🔔 Sound off</button> <button class="ghost" onclick="load()">Refresh</button></div></div>
+<div id="alert" class="banner" hidden>🆕 New order received!</div>
+<div class="stats" id="stats"></div>
+<div class="tabs" id="tabs"></div>
+<input id="q" placeholder="Search name, phone or order #" oninput="render()">
+<div id="list"><p class="muted">Loading…</p></div></main>
+<script>
+let orders=[],filter="all",soundOn=false,ctx=null,lastMax=null;
+function toggleSound(){soundOn=!soundOn;if(soundOn&&!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();document.getElementById("snd").textContent=soundOn?"🔔 Sound on":"🔔 Sound off";if(soundOn)beep()}
+function beep(){if(!ctx)return;[0,.22].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.14)})}
+const TABS=["all","new","confirmed","delivered","cancelled"];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const kes=n=>"KES "+n.toLocaleString();
+const wa=p=>{let d=String(p).replace(/\D/g,"");if(d.startsWith("0"))d="254"+d.slice(1);return d};
+async function load(){
+  const r=await fetch("/api/admin/orders");
+  if(!r.ok){document.getElementById("list").innerHTML="<p class='muted'>Could not load orders ("+r.status+")</p>";return}
+  orders=await r.json();
+  const mx=Math.max(0,...orders.map(o=>o.id));
+  if(lastMax!==null&&mx>lastMax){if(soundOn)beep();const a=document.getElementById("alert");a.hidden=false;setTimeout(()=>a.hidden=true,10000)}
+  lastMax=mx;render();
+}
+async function setStatus(id,status){
+  if(status==="cancelled"&&!confirm("Cancel order #"+id+"? The frames go back into stock."))return;
+  const r=await fetch("/api/admin/orders/"+id+"/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+  if(!r.ok){const d=await r.json().catch(()=>({}));alert(d.error||"Could not update");return}
+  load();
+}
+function render(){
+  const count=s=>orders.filter(o=>s==="all"||o.status===s).length;
+  const sum=s=>orders.filter(o=>o.status===s).reduce((t,o)=>t+o.total,0);
+  const openRev=orders.filter(o=>o.status==="new"||o.status==="confirmed").reduce((t,o)=>t+o.total,0);
+  document.getElementById("stats").innerHTML=
+    `<div class="stat"><b>${count("new")}</b>New orders</div>
+     <div class="stat"><b>${count("confirmed")}</b>Confirmed</div>
+     <div class="stat"><b>${kes(openRev)}</b>Awaiting delivery</div>
+     <div class="stat"><b>${kes(sum("delivered"))}</b>Delivered sales</div>`;
+  document.getElementById("tabs").innerHTML=TABS.map(t=>`<button class="${t===filter?"on":""}" onclick="filter='${t}';render()">${t[0].toUpperCase()+t.slice(1)} (${count(t)})</button>`).join("");
+  document.title=(count("new")?"("+count("new")+") ":"")+"Optech orders";
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const list=orders.filter(o=>(filter==="all"||o.status===filter)&&(!q||(o.name+" "+o.phone+" #"+o.id).toLowerCase().includes(q)));
+  document.getElementById("list").innerHTML=list.length?list.map(o=>{
+    const next=o.status==="new"?`<button onclick="setStatus(${o.id},'confirmed')">Confirm order</button>`
+      :o.status==="confirmed"?`<button onclick="setStatus(${o.id},'delivered')">Mark delivered</button>`:"";
+    const cancel=(o.status==="new"||o.status==="confirmed")?`<button class="danger" onclick="setStatus(${o.id},'cancelled')">Cancel</button>`:"";
+    return `<div class="order ${o.status}">
+    <div class="head"><span>Order #${o.id} · ${kes(o.total)} <span class="badge s-${o.status}">${o.status}</span></span><span class="muted">${new Date(o.createdAt).toLocaleString()}</span></div>
+    <div>${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="https://wa.me/${wa(o.phone)}" target="_blank" rel="noopener">WhatsApp</a></div>
+    <div class="muted">Deliver to: ${esc(o.address)}</div>
+    <ul>${o.items.map(i=>`<li>${esc(i.name||("Product "+i.productId))} × ${i.qty}</li>`).join("")}</ul>
+    <div class="actions">${next}${cancel}</div></div>`}).join(""):"<p class='muted'>No orders here yet.</p>";
+}
+load();setInterval(load,15000);
+</script></body></html>
