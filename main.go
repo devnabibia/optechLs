@@ -18,7 +18,7 @@ func main() {
 	}
 	pass := os.Getenv("ADMIN_PASSWORD")
 	if pass == "" {
-		pass = "Dennis01"
+		log.Fatal("ADMIN_PASSWORD must be set to a strong, unique password before starting Optech")
 	}
 	api := &handlers.API{Store: store.New(), AdminUser: user, AdminPassword: pass, Notify: notify.FromEnv()}
 	if api.Notify == nil {
@@ -35,6 +35,6 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	log.Println("Optech is running at http://localhost:" + port + "  (orders: /admin)")
+	log.Println("Optech is running on port", port, "(orders: /admin)")
 	log.Fatal(http.ListenAndServe(":"+port, mux))
 }
