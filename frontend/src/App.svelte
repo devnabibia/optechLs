@@ -4,7 +4,7 @@
   type Product = { id:number; name:string; brand:string; shape:string; color:string; price:number; stock:number; description:string; image:string };
   type CartLine = { product:Product; qty:number };
   type Customer = { name:string; phone:string; address:string };
-  type TrackedOrder = { id:number; status:string; total:number; createdAt:string; items:{ productId:number; qty:number; name?:string }[] };
+  type TrackedOrder = { id:number; status:string; total:number; paymentStatus?:string; createdAt:string; items:{ productId:number; qty:number; name?:string }[] };
 
   const shop = { name:"Optech", phone:"0742692485", email:"nangendodennis@gmail.com", x:"devnabibia" };
   const money = (value:number) => new Intl.NumberFormat("en-KE",{style:"currency",currency:"KES",maximumFractionDigits:0}).format(value);
@@ -157,6 +157,7 @@
           <input bind:value={customer.name} required autocomplete="name" placeholder="Full name" aria-label="Full name" />
           <input bind:value={customer.phone} required autocomplete="tel" inputmode="tel" placeholder="Phone number" aria-label="Phone number" />
           <input bind:value={customer.address} required autocomplete="street-address" placeholder="Delivery location" aria-label="Delivery location" />
+          <label class="payment-choice">Payment method<select bind:value={paymentMethod}><option value="cash_on_delivery">Pay on delivery</option><option value="mpesa">M-Pesa (STK Push)</option></select></label>
           <button class="button dark full" disabled={ordering}>{ordering?"Placing order…":"Place order"} <span>↗</span></button>
         </form>
       {/if}
