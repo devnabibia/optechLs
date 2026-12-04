@@ -23,6 +23,7 @@
   let trackError = "";
   let tracking = false;
   let ordering = false;
+  let paymentMethod = "cash_on_delivery";
   $: visibleProducts = products.filter(p => (shape === "all" || p.shape.toLowerCase() === shape) && (p.name+" "+p.brand+" "+p.color+" "+p.shape).toLowerCase().includes(query.toLowerCase().trim()));
   $: cartCount = cart.reduce((sum,line)=>sum+line.qty,0);
   $: cartTotal = cart.reduce((sum,line)=>sum+line.product.price*line.qty,0);
@@ -49,11 +50,11 @@
     event.preventDefault(); if (!cart.length || ordering) return;
     ordering=true; error=""; confirmation="";
     try {
-      const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...customer,items:cart.map(line=>({productId:line.product.id,qty:line.qty}))})});
+      const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...customer,paymentMethod,items:cart.map(line=>({productId:line.product.id,qty:line.qty}))})});
       const data=await response.json();
       if(!response.ok) throw new Error(data.error || "Your order could not be placed.");
-      confirmation=`Thank you, ${customer.name}! Order #${data.id} placed. Total: ${money(data.total)}. Keep your order number to track delivery.`;
-      cart=[]; customer={name:"",phone:"",address:""}; await loadProducts();
+      confirmation=`Thank you, ${customer.name}! Order #${data.id} placed. Total: ${money(data.total)}. ${data.message || "Keep your order number to track delivery."}`;
+      cart=[]; customer={name:"",phone:"",address:""}; paymentMethod="cash_on_delivery"; await loadProducts();
     } catch(e) { error=e instanceof Error?e.message:"Checkout failed. Please try again."; }
     finally { ordering=false; }
   }
@@ -176,7 +177,7 @@
       {#if tracked}
         <div class="tracked-result" role="status"><div class="tracked-top"><b>Order #{tracked.id}</b><strong>{money(tracked.total)}</strong></div>
           {#if tracked.status==="cancelled"}<p class="form-error">This order was cancelled. Please contact us for help.</p>
-          {:else}<div class="progress-steps">{#each statusSteps as step,i}<div class:done={i<=statusSteps.findIndex(s=>s[0]===tracked?.status)}><span>{i<=statusSteps.findIndex(s=>s[0]===tracked?.status)?"✓":i+1}</span>{step[1]}</div>{/each}</div>{/if}
+          {:else}<p class="payment-state">Payment: {tracked.paymentStatus || "Pay on delivery"}</p><div class="progress-steps">{#each statusSteps as step,i}<div class:done={i<=statusSteps.findIndex(s=>s[0]===tracked?.status)}><span>{i<=statusSteps.findIndex(s=>s[0]===tracked?.status)?"✓":i+1}</span>{step[1]}</div>{/each}</div>{/if}
           <ul>{#each tracked.items as item,i}<li>{item.name??("Item "+item.productId)} × {item.qty}</li>{/each}</ul>
         </div>
       {/if}
