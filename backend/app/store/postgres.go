@@ -237,7 +237,7 @@ func (s *Store) pgOrders() []models.Order {
 func (s *Store) pgTrack(id int,phone string)(models.Order,bool){
 	o,err:=s.pgOrderByID(id)
 	if err!=nil || len(last9(phone))<9 || last9(o.Phone)!=last9(phone){return models.Order{},false}
-	return models.Order{ID:o.ID,Items:o.Items,Total:o.Total,Status:o.Status,CreatedAt:o.CreatedAt},true
+	return models.Order{ID:o.ID,Items:o.Items,Total:o.Total,Status:o.Status,PaymentMethod:o.PaymentMethod,PaymentStatus:o.PaymentStatus,MpesaReceipt:o.MpesaReceipt,CreatedAt:o.CreatedAt},true
 }
 
 func (s *Store) pgSetPaymentRequest(id int, checkoutID string) error {
