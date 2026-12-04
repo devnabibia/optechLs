@@ -23,6 +23,7 @@ func SMSFromEnv() *SMS {
 
 func (s *SMS) Send(to,message string) error {
 	if s==nil { return nil }
+	to = normalizeSMSPhone(to)
 	form:=url.Values{"username":{s.Username},"to":{to},"message":{message}}
 	req,err:=http.NewRequest(http.MethodPost,s.BaseURL+"/version1/messaging",strings.NewReader(form.Encode()))
 	if err!=nil{return err}
@@ -46,4 +47,14 @@ func (s *SMS) PaymentConfirmed(phone string,id int,receipt string) {
 }
 func (s *SMS) OrderStatus(phone string,id int,status string) {
 	_ = s.Send(phone,fmt.Sprintf("Optech update: order #%d is now %s.",id,status))
+}
+
+func normalizeSMSPhone(phone string) string {
+	var b strings.Builder
+	for _,r:=range phone { if r>='0'&&r<='9' { b.WriteRune(r) } }
+	p:=b.String()
+	if strings.HasPrefix(p,"0")&&len(p)==10 { return "+254"+p[1:] }
+	if (strings.HasPrefix(p,"7")||strings.HasPrefix(p,"1"))&&len(p)==9 { return "+254"+p }
+	if strings.HasPrefix(p,"254")&&len(p)==12 { return "+"+p }
+	return phone
 }
