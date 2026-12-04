@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://optech-api-29is.onrender.com/api/:path*"
+    },
+    {
+      "source": "/admin",
+      "destination": "https://optech-api-29is.onrender.com/admin"
+    }
+  ]
+}
