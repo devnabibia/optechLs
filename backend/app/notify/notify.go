@@ -59,3 +59,14 @@ func (m *Mailer) NewOrder(o models.Order) {
 	}
 	log.Printf("order alert sent for #%d", o.ID)
 }
+
+ 
+// OrderStatus notifies the shop owner when an order changes state.
+func (m *Mailer) OrderStatus(o models.Order) {
+	from := m.User
+	if from == "" { from = "optech@localhost" }
+	body := fmt.Sprintf("From: Optech <%s>\r\nTo: %s\r\nSubject: Optech order #%d: %s\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nOrder #%d for %s is now %s. Total: KES %d.\n", from,m.To,o.ID,o.Status,o.ID,o.Name,o.Status,o.Total)
+	var auth smtp.Auth
+	if m.User != "" { auth = smtp.PlainAuth("",m.User,m.Pass,m.Host) }
+	if err := smtp.SendMail(m.Host+":"+m.Port,auth,from,[]string{m.To},[]byte(body)); err != nil { log.Println("order status email failed:",err) }
+}
