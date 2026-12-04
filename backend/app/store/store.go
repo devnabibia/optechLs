@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -32,6 +33,7 @@ type Store struct {
 	products []models.Product
 	orders   []models.Order
 	file     string
+	db       *sql.DB
 }
 
 func New() *Store {
@@ -97,6 +99,7 @@ func (s *Store) save() {
 
 // Orders returns all orders, newest first.
 func (s *Store) Orders() []models.Order {
+	if s.db != nil { return s.pgOrders() }
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]models.Order, len(s.orders))
@@ -107,6 +110,7 @@ func (s *Store) Orders() []models.Order {
 }
 
 func (s *Store) List(f Filter) []models.Product {
+	if s.db != nil { return s.pgList(f) }
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	text, shape := strings.ToLower(f.Text), strings.ToLower(f.Shape)
@@ -125,6 +129,7 @@ func (s *Store) List(f Filter) []models.Product {
 // PlaceOrder validates everything first, then applies, so a failed order changes nothing.
 // Prices always come from the store, never from the client.
 func (s *Store) PlaceOrder(o models.Order) (models.Order, error) {
+	if s.db != nil { return s.pgPlaceOrder(o) }
 	if o.Name == "" || o.Phone == "" || o.Address == "" || len(o.Items) == 0 {
 		return o, ErrInvalidOrder
 	}
@@ -175,6 +180,7 @@ func (s *Store) PlaceOrder(o models.Order) (models.Order, error) {
 // SetStatus moves an order between new, confirmed, delivered and cancelled.
 // Cancelling puts the frames back in stock; a cancelled order is final.
 func (s *Store) SetStatus(id int, status string) (models.Order, error) {
+	if s.db != nil { return s.pgSetStatus(id, status) }
 	switch status {
 	case "new", "confirmed", "delivered", "cancelled":
 	default:
@@ -225,6 +231,7 @@ func last9(s string) string {
 // Track finds an order by number and phone (any format: 0711..., +254711...).
 // It returns only what a customer should see, never the address or phone.
 func (s *Store) Track(id int, phone string) (models.Order, bool) {
+	if s.db != nil { return s.pgTrack(id, phone) }
 	p := last9(phone)
 	if len(p) < 9 {
 		return models.Order{}, false
