@@ -101,7 +101,11 @@ func (a *API) mpesaCallback(w http.ResponseWriter,r *http.Request){
 	cb:=payload.Body.Callback
 	if cb.CheckoutRequestID==""{writeJSON(w,http.StatusOK,map[string]string{"Result":"accepted"});return}
 	if cb.ResultCode!=0 {
-		_,_,_ = a.Store.CompletePayment(cb.CheckoutRequestID,false,"")
+		o,changed,err:=a.Store.CompletePayment(cb.CheckoutRequestID,false,"")
+		if err==nil&&changed {
+			_,_ = a.Store.SetStatus(o.ID,"cancelled")
+			if a.SMS!=nil { go a.SMS.OrderStatus(o.Phone,o.ID,"cancelled (M-Pesa payment not completed)") }
+		}
 		writeJSON(w,http.StatusOK,map[string]string{"Result":"accepted"});return
 	}
 	var amount int
