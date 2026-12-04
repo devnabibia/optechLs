@@ -42,6 +42,10 @@ func NewPostgres(db *sql.DB) (*Store, error) {
 			address TEXT NOT NULL,
 			total INTEGER NOT NULL CHECK (total >= 0),
 			status TEXT NOT NULL DEFAULT 'new',
+			payment_method TEXT NOT NULL DEFAULT '',
+			payment_status TEXT NOT NULL DEFAULT '',
+			checkout_request_id TEXT NOT NULL DEFAULT '',
+			mpesa_receipt TEXT NOT NULL DEFAULT '',
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
 		`CREATE TABLE IF NOT EXISTS order_items (
@@ -51,6 +55,11 @@ func NewPostgres(db *sql.DB) (*Store, error) {
 			name TEXT NOT NULL,
 			qty INTEGER NOT NULL CHECK (qty > 0)
 		)`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_request_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE orders ADD COLUMN IF NOT EXISTS mpesa_receipt TEXT NOT NULL DEFAULT ''`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_checkout_request_id ON orders(checkout_request_id) WHERE checkout_request_id <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id)`,
 	}
@@ -230,3 +239,33 @@ func (s *Store) pgTrack(id int,phone string)(models.Order,bool){
 	if err!=nil || len(last9(phone))<9 || last9(o.Phone)!=last9(phone){return models.Order{},false}
 	return models.Order{ID:o.ID,Items:o.Items,Total:o.Total,Status:o.Status,CreatedAt:o.CreatedAt},true
 }
+
+func (s *Store) pgSetPaymentRequest(id int, checkoutID string) error {
+	_, err := s.db.Exec("UPDATE orders SET payment_method='mpesa', payment_status='pending', checkout_request_id=$1 WHERE id=$2", checkoutID, id)
+	return err
+}
+
+func (s *Store) pgCompletePayment(checkoutID string, success bool, receipt string) (models.Order, bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil { return models.Order{}, false, err }
+	defer tx.Rollback()
+	var o models.Order
+	err = tx.QueryRow(`SELECT id,name,phone,address,total,status,created_at,payment_method,payment_status,checkout_request_id,mpesa_receipt
+		FROM orders WHERE checkout_request_id=$1 FOR UPDATE`, checkoutID).
+		Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt,&o.PaymentMethod,&o.PaymentStatus,&o.CheckoutRequestID,&o.MpesaReceipt)
+	if errors.Is(err,sql.ErrNoRows) { return models.Order{},false,ErrNotFound }
+	if err != nil { return models.Order{},false,err }
+	if o.PaymentStatus == "paid" { return o,false,nil }
+	if success {
+		_,err=tx.Exec("UPDATE orders SET payment_status='paid',mpesa_receipt=$1 WHERE id=$2",receipt,o.ID)
+		o.PaymentStatus="paid";o.MpesaReceipt=receipt
+	} else {
+		_,err=tx.Exec("UPDATE orders SET payment_status='failed' WHERE id=$1",o.ID)
+		o.PaymentStatus="failed"
+	}
+	if err != nil { return models.Order{},false,err }
+	if err=tx.Commit();err!=nil{return models.Order{},false,err}
+	o.Items=pgItems(s.db,o.ID)
+	return o,true,nil
+}
+
