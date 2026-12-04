@@ -110,7 +110,7 @@ func (a *API) mpesaCallback(w http.ResponseWriter,r *http.Request){
 		switch it.Name {
 		case "Amount": switch v:=it.Value.(type){case float64:amount=int(v);case string:amount,_=strconv.Atoi(v)}
 		case "MpesaReceiptNumber": receipt=fmt.Sprint(it.Value)
-		case "PhoneNumber": phone=fmt.Sprint(it.Value)
+		case "PhoneNumber": switch v:=it.Value.(type){case float64:phone=strconv.FormatInt(int64(v),10);case string:phone=v;default:phone=fmt.Sprint(v)}
 		}
 	}
 	var matched *models.Order
@@ -123,7 +123,7 @@ func (a *API) mpesaCallback(w http.ResponseWriter,r *http.Request){
 	writeJSON(w,http.StatusOK,map[string]string{"Result":"accepted"})
 }
 
-func digits(v string)string{var b strings.Builder;for _,r:=range v{if r>='0'&&r<='9'{b.WriteRune(r)}};return b.String()}
+func digits(v string)string{var b strings.Builder;for _,r:=range v{if r>='0'&&r<='9'{b.WriteRune(r)}};d:=b.String();if len(d)>9{return d[len(d)-9:]};return d}
 
 func (a *API) listOrders(w http.ResponseWriter,r *http.Request){writeJSON(w,http.StatusOK,a.Store.Orders())}
 
