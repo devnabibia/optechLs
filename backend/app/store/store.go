@@ -97,7 +97,7 @@ func (s *Store) save() {
 	}
 }
 
-// Orders returns all orders, newest first.
+// SetPaymentRequest records the Daraja checkout ID so callbacks survive restarts.\nfunc (s *Store) SetPaymentRequest(id int, checkoutID string) error {\n\tif s.db != nil { return s.pgSetPaymentRequest(id, checkoutID) }\n\ts.mu.Lock(); defer s.mu.Unlock()\n\tfor i := range s.orders { if s.orders[i].ID == id { s.orders[i].PaymentMethod = "mpesa"; s.orders[i].PaymentStatus = "pending"; s.orders[i].CheckoutRequestID = checkoutID; s.save(); return nil } }\n\treturn ErrNotFound\n}\n\n// CompletePayment applies a verified Daraja callback exactly once.\nfunc (s *Store) CompletePayment(checkoutID string, success bool, receipt string) (models.Order, bool, error) {\n\tif s.db != nil { return s.pgCompletePayment(checkoutID, success, receipt) }\n\ts.mu.Lock(); defer s.mu.Unlock()\n\tfor i := range s.orders { o := &s.orders[i]; if o.CheckoutRequestID == checkoutID { if o.PaymentStatus == "paid" { return *o, false, nil }; if success { o.PaymentStatus = "paid"; o.MpesaReceipt = receipt } else { o.PaymentStatus = "failed" }; s.save(); return *o, true, nil } }\n\treturn models.Order{}, false, ErrNotFound\n}\n\n// Orders returns all orders, newest first.
 func (s *Store) Orders() []models.Order {
 	if s.db != nil { return s.pgOrders() }
 	s.mu.Lock()
