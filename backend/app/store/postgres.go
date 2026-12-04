@@ -196,7 +196,7 @@ func (s *Store) pgSetStatus(id int,status string) (models.Order,error) {
 
 func (s *Store) pgOrderByIDTx(tx *sql.Tx,id int)(models.Order,error){
 	var o models.Order
-	err:=tx.QueryRow("SELECT id,name,phone,address,total,status,created_at FROM orders WHERE id=$1",id).Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt)
+	err:=tx.QueryRow("SELECT id,name,phone,address,total,status,created_at,payment_method,payment_status,checkout_request_id,mpesa_receipt FROM orders WHERE id=$1",id).Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt,&o.PaymentMethod,&o.PaymentStatus,&o.CheckoutRequestID,&o.MpesaReceipt)
 	if err!=nil{return o,err}
 	o.Items=pgItems(tx,id)
 	return o,nil
@@ -220,7 +220,7 @@ func (s *Store) pgOrderByID(id int)(models.Order,error){
 }
 
 func (s *Store) pgOrders() []models.Order {
-	rows,err:=s.db.Query("SELECT id,name,phone,address,total,status,created_at FROM orders ORDER BY created_at DESC,id DESC")
+	rows,err:=s.db.Query("SELECT id,name,phone,address,total,status,created_at,payment_method,payment_status,checkout_request_id,mpesa_receipt FROM orders ORDER BY created_at DESC,id DESC")
 	if err!=nil{log.Println("list orders:",err);return []models.Order{}}
 	defer rows.Close()
 	out:=[]models.Order{}
