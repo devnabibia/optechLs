@@ -274,7 +274,7 @@ func (s *Store) Track(id int, phone string) (models.Order, bool) {
 	defer s.mu.Unlock()
 	for _, o := range s.orders {
 		if o.ID == id && last9(o.Phone) == p {
-			return models.Order{ID: o.ID, Items: o.Items, Total: o.Total, Status: o.Status, CreatedAt: o.CreatedAt}, true
+			return models.Order{ID: o.ID, Items: o.Items, Total: o.Total, Status: o.Status, PaymentMethod: o.PaymentMethod, PaymentStatus: o.PaymentStatus, MpesaReceipt: o.MpesaReceipt, CreatedAt: o.CreatedAt}, true
 		}
 	}
 	return models.Order{}, false
