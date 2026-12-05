@@ -172,13 +172,16 @@ func (s *Store) pgSetStatus(id int,status string) (models.Order,error) {
 	tx,err:=s.db.Begin()
 	if err!=nil { return models.Order{},err }
 	defer tx.Rollback()
-	var current string
-	err=tx.QueryRow("SELECT status FROM orders WHERE id=$1 FOR UPDATE",id).Scan(&current)
+	var current, paymentStatus string
+	err=tx.QueryRow("SELECT status,payment_status FROM orders WHERE id=$1 FOR UPDATE",id).Scan(&current,&paymentStatus)
 	if errors.Is(err,sql.ErrNoRows) { return models.Order{},ErrNotFound }
 	if err!=nil { return models.Order{},err }
 	if current=="cancelled" {
 		if status=="cancelled" { return s.pgOrderByIDTx(tx,id) }
 		return models.Order{},ErrFinal
+	}
+	if status=="cancelled" && paymentStatus=="paid" {
+		return models.Order{},ErrPaidOrderCancellation
 	}
 	if status=="cancelled" {
 		rows,e:=tx.Query("SELECT product_id,qty FROM order_items WHERE order_id=$1",id)
@@ -256,6 +259,7 @@ func (s *Store) pgCompletePayment(checkoutID string, success bool, receipt strin
 	if errors.Is(err,sql.ErrNoRows) { return models.Order{},false,ErrNotFound }
 	if err != nil { return models.Order{},false,err }
 	if o.PaymentStatus == "paid" { return o,false,nil }
+	if o.Status == "cancelled" { return o,false,ErrFinal }
 	if success {
 		_,err=tx.Exec("UPDATE orders SET payment_status='paid',mpesa_receipt=$1 WHERE id=$2",receipt,o.ID)
 		o.PaymentStatus="paid";o.MpesaReceipt=receipt
