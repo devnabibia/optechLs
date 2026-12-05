@@ -1,7 +1,6 @@
 package store
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -40,7 +39,7 @@ func (s *Store) SaveProduct(p models.Product) (models.Product, error) {
 		result,err:=s.db.Exec("UPDATE products SET name=$1,brand=$2,shape=$3,color=$4,price=$5,stock=$6,detail=$7,image=$8 WHERE id=$9",
 			p.Name,p.Brand,p.Shape,p.Color,p.Price,p.Stock,p.Detail,p.Image,p.ID)
 		if err!=nil{return p,err}
-		n,err:=result.RowsAffected();if err!=nil{return p,err};if n==0{return p,sql.ErrNoRows}
+		n,err:=result.RowsAffected();if err!=nil{return p,err};if n==0{return p,ErrUnknownProduct}
 		return p,nil
 	}
 	tx,err:=s.db.Begin();if err!=nil{return p,err};defer tx.Rollback()
