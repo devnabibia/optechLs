@@ -154,8 +154,8 @@ func (s *Store) pgPlaceOrder(o models.Order) (models.Order, error) {
 		names[id]=name
 	}
 	o.Total,o.Status,o.CreatedAt = total,"new",time.Now().UTC()
-	err=tx.QueryRow(`INSERT INTO orders(name,phone,address,total,status,created_at)
-		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,o.Name,o.Phone,o.Address,o.Total,o.Status,o.CreatedAt).Scan(&o.ID)
+	err=tx.QueryRow(`INSERT INTO orders(name,phone,address,total,status,payment_method,payment_status,created_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,o.Name,o.Phone,o.Address,o.Total,o.Status,o.PaymentMethod,o.PaymentStatus,o.CreatedAt).Scan(&o.ID)
 	if err!=nil { return o,err }
 	o.Items=[]models.OrderItem{}
 	for _,id:=range ids {
@@ -213,7 +213,7 @@ func pgItems(q interface{ Query(string,...any)(*sql.Rows,error) },id int) []mode
 
 func (s *Store) pgOrderByID(id int)(models.Order,error){
 	var o models.Order
-	err:=s.db.QueryRow("SELECT id,name,phone,address,total,status,created_at FROM orders WHERE id=$1",id).Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt)
+	err:=s.db.QueryRow("SELECT id,name,phone,address,total,status,created_at,payment_method,payment_status,checkout_request_id,mpesa_receipt FROM orders WHERE id=$1",id).Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt,&o.PaymentMethod,&o.PaymentStatus,&o.CheckoutRequestID,&o.MpesaReceipt)
 	if err!=nil{return o,err}
 	o.Items=pgItems(s.db,id)
 	return o,nil
@@ -226,7 +226,7 @@ func (s *Store) pgOrders() []models.Order {
 	out:=[]models.Order{}
 	for rows.Next(){
 		var o models.Order
-		if err:=rows.Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt);err!=nil{log.Println("scan order:",err);return []models.Order{}}
+		if err:=rows.Scan(&o.ID,&o.Name,&o.Phone,&o.Address,&o.Total,&o.Status,&o.CreatedAt,&o.PaymentMethod,&o.PaymentStatus,&o.CheckoutRequestID,&o.MpesaReceipt);err!=nil{log.Println("scan order:",err);return []models.Order{}}
 		o.Items=pgItems(s.db,o.ID)
 		out=append(out,o)
 	}
