@@ -13,11 +13,22 @@ var dist embed.FS
 //go:embed admin.html
 var adminPage []byte
 
+//go:embed products.html
+var productsPage []byte
+
 // AdminHandler serves the orders page (wrap it with auth).
 func AdminHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(adminPage)
+	})
+}
+
+// ProductsHandler serves the authenticated catalogue editor.
+func ProductsHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(productsPage)
 	})
 }
 
