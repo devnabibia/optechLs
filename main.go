@@ -57,6 +57,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api.Routes())
 	mux.Handle("/admin", api.RequireAdmin(web.AdminHandler()))
+	mux.Handle("/admin/products", api.RequireAdmin(web.ProductsHandler()))
 	mux.Handle("/", web.Handler())
 
 	port := os.Getenv("PORT")
