@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Optech · Catalogue</title>
+<style>
+:root{color-scheme:light;--bg:#f5f3ed;--ink:#202923;--muted:#70786f;--line:#dfe2d8;--card:#fffefa;--accent:#31483a;--danger:#a43d32}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:28px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font:500 38px/1.1 Georgia,serif;margin:0}.muted{color:var(--muted)}a{color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(280px,.75fr) minmax(0,1.4fr);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);padding:22px;border-radius:4px}
+h2{font:500 23px Georgia,serif;margin:0 0 18px}form{display:grid;gap:11px}
+label{display:grid;gap:5px;color:var(--muted);font-size:12px}
+input,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;border-radius:2px}
+textarea{min-height:84px;resize:vertical}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;padding:11px 15px;background:var(--accent);color:#fff;font:inherit;cursor:pointer;border-radius:2px}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.danger{background:var(--danger)}.actions{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.product{display:flex;align-items:center;gap:10px;min-width:180px}.product img{width:54px;height:54px;object-fit:contain;background:#efeee8}.product b{display:block}.product small{color:var(--muted)}
+.stock-low{color:#a43d32;font-weight:700}.notice{padding:10px 12px;background:#e8eee5;color:#31483a;margin:0 0 15px}.error{background:#f8e8e5;color:#9d392f}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.table-wrap{overflow-x:auto}table{min-width:600px}}
+</style></head><body><main>
+<header class="top"><div><p class="muted">OPTECH · OWNER AREA</p><h1>Product catalogue</h1></div><nav><a href="/admin">← Orders</a> &nbsp;·&nbsp; <a href="/">View shop</a></nav></header>
+<div id="notice" hidden class="notice" role="status"></div>
+<div class="layout">
+<section class="panel"><h2 id="formTitle">Add a product</h2>
+<form id="productForm">
+<input type="hidden" id="id">
+<label>Product name<input id="name" required maxlength="120"></label>
+<div class="fields"><label>Brand<input id="brand" required maxlength="60" value="Optech"></label><label>Shape<input id="shape" required maxlength="40" placeholder="round, oval…"></label></div>
+<div class="fields"><label>Colour<input id="color" required maxlength="40"></label><label>Price (KES)<input id="price" type="number" min="1" step="1" required></label></div>
+<div class="fields"><label>Stock quantity<input id="stock" type="number" min="0" step="1" required></label><label>Image path<input id="image" maxlength="255" placeholder="/products/frame.jpg"></label></div>
+<label>Description<textarea id="description" maxlength="1000"></textarea></label>
+<div class="actions"><button type="submit">Save product</button><button class="secondary" type="button" onclick="resetForm()">Clear</button></div>
+</form></section>
+<section class="panel"><div class="top"><h2>Inventory</h2><button class="secondary" onclick="loadProducts()">Refresh</button></div>
+<p class="muted">Edit product details and stock levels. Products already included in orders cannot be deleted.</p>
+<div class="table-wrap"><table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody id="products"><tr><td colspan="4">Loading catalogue…</td></tr></tbody></table></div>
+</section></div></main>
+<script>
+let products=[];
+const el=id=>document.getElementById(id),money=n=>"KES "+Number(n).toLocaleString("en-KE");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function notice(message,isError=false){const n=el("notice");n.textContent=message;n.className=isError?"notice error":"notice";n.hidden=false}
+async function request(url,options={}){const r=await fetch(url,options);const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed ("+r.status+")");return data}
+async function loadProducts(){try{products=await request("/api/admin/products");render()}catch(e){notice(e.message,true)}}
+function render(){el("products").innerHTML=products.length?products.map(p=>'<tr><td><div class="product"><img src="'+esc(p.image)+'" alt=""><div><b>'+esc(p.name)+'</b><small>'+esc(p.shape)+' · '+esc(p.color)+'</small></div></div></td><td>'+money(p.price)+'</td><td class="'+(p.stock<=5?"stock-low":"")+'">'+p.stock+'</td><td><div class="actions"><button class="secondary" onclick="editProduct('+p.id+')">Edit</button><button class="danger" onclick="deleteProduct('+p.id+')">Delete</button></div></td></tr>').join(""):'<tr><td colspan="4">No products found.</td></tr>'}
+function resetForm(){el("productForm").reset();el("id").value="";el("brand").value="Optech";el("formTitle").textContent="Add a product"}
+function editProduct(id){const p=products.find(x=>x.id===id);if(!p)return;for(const [key,value] of Object.entries({id:p.id,name:p.name,brand:p.brand,shape:p.shape,color:p.color,price:p.price,stock:p.stock,image:p.image,description:p.description}))el(key).value=value??"";el("formTitle").textContent="Edit product #"+id;window.scrollTo({top:0,behavior:"smooth"})}
+el("productForm").addEventListener("submit",async event=>{event.preventDefault();const id=Number(el("id").value);const p={name:el("name").value,brand:el("brand").value,shape:el("shape").value,color:el("color").value,price:Number(el("price").value),stock:Number(el("stock").value),image:el("image").value,description:el("description").value};try{await request(id?"/api/admin/products/"+id:"/api/admin/products",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});notice(id?"Product updated.":"Product created.");resetForm();await loadProducts()}catch(e){notice(e.message,true)}});
+async function deleteProduct(id){if(!confirm("Delete product #"+id+"?"))return;try{await request("/api/admin/products/"+id,{method:"DELETE"});notice("Product deleted.");await loadProducts()}catch(e){notice(e.message,true)}}
+loadProducts();
+</script></body></html>

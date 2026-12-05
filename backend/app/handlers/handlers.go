@@ -57,6 +57,10 @@ func (a *API) Routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/payments/mpesa/callback",a.mpesaCallback)
 	mux.Handle("GET /api/admin/orders",a.RequireAdmin(http.HandlerFunc(a.listOrders)))
 	mux.Handle("POST /api/admin/orders/{id}/status",a.RequireAdmin(http.HandlerFunc(a.setStatus)))
+	mux.Handle("GET /api/admin/products",a.RequireAdmin(http.HandlerFunc(a.adminProducts)))
+	mux.Handle("POST /api/admin/products",a.RequireAdmin(http.HandlerFunc(a.saveProduct)))
+	mux.Handle("PUT /api/admin/products/{id}",a.RequireAdmin(http.HandlerFunc(a.saveProduct)))
+	mux.Handle("DELETE /api/admin/products/{id}",a.RequireAdmin(http.HandlerFunc(a.deleteProduct)))
 	return mux
 }
 
@@ -152,4 +156,51 @@ func (a *API) trackOrder(w http.ResponseWriter,r *http.Request){
 	id,_:=strconv.Atoi(r.URL.Query().Get("id"));o,ok:=a.Store.Track(id,r.URL.Query().Get("phone"))
 	if !ok{writeErr(w,http.StatusNotFound,"We couldn't find an order with that number and phone.");return}
 	writeJSON(w,http.StatusOK,o)
+}
+
+
+// adminProducts returns the catalogue, including stock, to authenticated staff.
+func (a *API) adminProducts(w http.ResponseWriter,r *http.Request) {
+	products,err:=a.Store.AdminProducts()
+	if err!=nil { writeErr(w,http.StatusServiceUnavailable,err.Error());return }
+	writeJSON(w,http.StatusOK,products)
+}
+
+func (a *API) saveProduct(w http.ResponseWriter,r *http.Request) {
+	r.Body=http.MaxBytesReader(w,r.Body,1<<20)
+	var p models.Product
+	if err:=json.NewDecoder(r.Body).Decode(&p);err!=nil { writeErr(w,http.StatusBadRequest,"invalid product JSON");return }
+	if r.Method==http.MethodPut {
+		id,err:=strconv.Atoi(r.PathValue("id"))
+		if err!=nil||id<=0 { writeErr(w,http.StatusBadRequest,"invalid product ID");return }
+		p.ID=id
+	}
+	saved,err:=a.Store.SaveProduct(p)
+	switch {
+	case err==nil:
+		code:=http.StatusOK
+		if r.Method==http.MethodPost { code=http.StatusCreated }
+		writeJSON(w,code,saved)
+	case errors.Is(err,store.ErrInvalidProduct):
+		writeErr(w,http.StatusUnprocessableEntity,err.Error())
+	case errors.Is(err,store.ErrCatalogDatabaseRequired):
+		writeErr(w,http.StatusServiceUnavailable,err.Error())
+	case errors.Is(err,store.ErrUnknownProduct):
+		writeErr(w,http.StatusNotFound,err.Error())
+	default:
+		writeErr(w,http.StatusInternalServerError,"could not save product")
+	}
+}
+
+func (a *API) deleteProduct(w http.ResponseWriter,r *http.Request) {
+	id,err:=strconv.Atoi(r.PathValue("id"))
+	if err!=nil||id<=0 { writeErr(w,http.StatusBadRequest,"invalid product ID");return }
+	err=a.Store.DeleteProduct(id)
+	switch {
+	case err==nil: writeJSON(w,http.StatusOK,map[string]string{"message":"product deleted"})
+	case errors.Is(err,store.ErrUnknownProduct): writeErr(w,http.StatusNotFound,err.Error())
+	case errors.Is(err,store.ErrProductInUse): writeErr(w,http.StatusConflict,err.Error())
+	case errors.Is(err,store.ErrCatalogDatabaseRequired): writeErr(w,http.StatusServiceUnavailable,err.Error())
+	default: writeErr(w,http.StatusInternalServerError,"could not delete product")
+	}
 }
