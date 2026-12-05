@@ -21,6 +21,7 @@ var (
 	ErrNotFound       = errors.New("order not found")
 	ErrBadStatus      = errors.New("status must be new, confirmed, delivered or cancelled")
 	ErrFinal          = errors.New("a cancelled order cannot be changed")
+	ErrPaidOrderCancellation = errors.New("a paid M-Pesa order cannot be cancelled before a refund is handled")
 )
 
 type Filter struct {
@@ -123,6 +124,7 @@ func (s *Store) CompletePayment(checkoutID string, success bool, receipt string)
 		o := &s.orders[i]
 		if o.CheckoutRequestID == checkoutID {
 			if o.PaymentStatus == "paid" { return *o, false, nil }
+			if o.Status == "cancelled" { return *o, false, ErrFinal }
 			if success { o.PaymentStatus = "paid"; o.MpesaReceipt = receipt } else { o.PaymentStatus = "failed" }
 			s.save()
 			return *o, true, nil
@@ -232,6 +234,9 @@ func (s *Store) SetStatus(id int, status string) (models.Order, error) {
 				return *o, nil
 			}
 			return *o, ErrFinal
+		}
+		if status == "cancelled" && o.PaymentStatus == "paid" {
+			return *o, ErrPaidOrderCancellation
 		}
 		if status == "cancelled" {
 			for _, it := range o.Items {
