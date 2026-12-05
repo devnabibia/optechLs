@@ -44,7 +44,8 @@ func (s *Store) SaveProduct(p models.Product) (models.Product, error) {
 		return p,nil
 	}
 	tx,err:=s.db.Begin();if err!=nil{return p,err};defer tx.Rollback()
-	if _,err=tx.Exec("SELECT pg_advisory_xact_lock(987654321)");err!=nil{return p,err}
+	var lock int
+	if err=tx.QueryRow("SELECT pg_advisory_xact_lock(987654321)").Scan(&lock);err!=nil{return p,err}
 	if err=tx.QueryRow("SELECT COALESCE(MAX(id),0)+1 FROM products").Scan(&p.ID);err!=nil{return p,err}
 	_,err=tx.Exec("INSERT INTO products(id,name,brand,shape,color,price,stock,detail,image) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
 		p.ID,p.Name,p.Brand,p.Shape,p.Color,p.Price,p.Stock,p.Detail,p.Image)
